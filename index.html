@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Intake — Resume Screening</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=Special+Elite&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  :root{
+    --ink:#14161A;
+    --ink-2:#1D2027;
+    --paper:#E9E4D6;
+    --paper-2:#F3EFE4;
+    --line:#C9C0AA;
+    --text-ink:#211E1A;
+    --text-dim:#6B6357;
+    --approve:#2F6F4E;
+    --approve-dim:#e4efe9;
+    --reject:#A8362B;
+    --reject-dim:#f4e6e4;
+    --gold:#B8923F;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--ink);
+    color:var(--paper-2);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+  }
+  .wrap{
+    max-width:1180px;
+    margin:0 auto;
+    padding:36px 24px 80px;
+  }
+  header.hero{
+    display:flex;
+    align-items:flex-end;
+    justify-content:space-between;
+    gap:20px;
+    border-bottom:2px solid #33363F;
+    padding-bottom:22px;
+    margin-bottom:32px;
+    flex-wrap:wrap;
+  }
+  .eyebrow{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    letter-spacing:.18em;
+    text-transform:uppercase;
+    color:var(--gold);
+    margin-bottom:6px;
+  }
+  h1{
+    font-family:'Big Shoulders Display',sans-serif;
+    font-weight:800;
+    font-size:52px;
+    line-height:.92;
+    letter-spacing:.01em;
+    margin:0;
+    color:#F3EFE4;
+    text-transform:uppercase;
+  }
+  .hero-sub{
+    font-size:14px;
+    color:#9A9488;
+    max-width:340px;
+    line-height:1.5;
+  }
+  .layout{
+    display:grid;
+    grid-template-columns:340px 1fr;
+    gap:26px;
+    align-items:start;
+  }
+  @media (max-width:860px){
+    .layout{grid-template-columns:1fr;}
+  }
+  .card{
+    background:var(--paper);
+    color:var(--text-ink);
+    border-radius:3px;
+    padding:22px;
+    box-shadow:0 14px 30px -18px rgba(0,0,0,.6);
+    position:relative;
+  }
+  .card::before{
+    content:"";
+    position:absolute;
+    top:0;left:18px;right:18px;
+    height:6px;
+    background:repeating-linear-gradient(90deg,var(--line) 0 10px, transparent 10px 20px);
+    opacity:.5;
+  }
+  .sidebar{position:sticky; top:24px; display:flex; flex-direction:column; gap:18px;}
+  label.field-label{
+    display:block;
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:var(--text-dim);
+    margin-bottom:8px;
+  }
+  textarea{
+    width:100%;
+    min-height:170px;
+    resize:vertical;
+    border:1px solid var(--line);
+    background:var(--paper-2);
+    border-radius:2px;
+    padding:12px;
+    font-family:'Inter',sans-serif;
+    font-size:13.5px;
+    color:var(--text-ink);
+    line-height:1.5;
+  }
+  textarea:focus, input:focus, .dropzone:focus-within{
+    outline:2px solid var(--gold);
+    outline-offset:1px;
+  }
+  .dropzone{
+    border:2px dashed var(--line);
+    border-radius:2px;
+    padding:22px 14px;
+    text-align:center;
+    background:var(--paper-2);
+    cursor:pointer;
+    transition:border-color .15s ease, background .15s ease;
+  }
+  .dropzone:hover{border-color:var(--gold); background:#F6F1E5;}
+  .dropzone .dz-title{font-weight:600; font-size:13.5px; margin-bottom:4px;}
+  .dropzone .dz-sub{font-size:11.5px; color:var(--text-dim);}
+  input[type=file]{display:none;}
+  .file-list{
+    display:flex; flex-direction:column; gap:6px; margin-top:12px;
+  }
+  .file-chip{
+    display:flex; align-items:center; justify-content:space-between;
+    background:var(--paper-2); border:1px solid var(--line); border-radius:2px;
+    padding:7px 10px; font-size:12px; font-family:'JetBrains Mono',monospace;
+  }
+  .file-chip button{
+    border:none; background:none; color:var(--reject); cursor:pointer; font-size:14px; line-height:1; padding:0 2px;
+  }
+  .btn{
+    font-family:'JetBrains Mono',monospace;
+    font-size:12.5px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    font-weight:700;
+    padding:13px 18px;
+    border-radius:2px;
+    border:none;
+    cursor:pointer;
+    background:var(--ink);
+    color:var(--paper-2);
+    transition:transform .12s ease, background .15s ease;
+  }
+  .btn:hover:not(:disabled){background:#2A2E38;}
+  .btn:active:not(:disabled){transform:translateY(1px);}
+  .btn:disabled{opacity:.45; cursor:not-allowed;}
+  .btn-block{width:100%;}
+  .status-line{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11.5px;
+    color:var(--text-dim);
+    margin-top:2px;
+  }
+  .results{display:flex; flex-direction:column; gap:16px;}
+  .empty-state{
+    background:var(--ink-2);
+    border:1px dashed #3A3E48;
+    border-radius:3px;
+    padding:60px 20px;
+    text-align:center;
+    color:#77808F;
+  }
+  .empty-state .et-title{
+    font-family:'Big Shoulders Display',sans-serif;
+    font-size:24px;
+    text-transform:uppercase;
+    color:#9AA2AF;
+    margin-bottom:6px;
+  }
+  .file-card{
+    padding:20px 22px 22px;
+  }
+  .fc-top{
+    display:flex; justify-content:space-between; align-items:flex-start; gap:14px; margin-bottom:14px;
+  }
+  .fc-name-row{display:flex; align-items:baseline; gap:10px;}
+  .fc-rank{
+    font-family:'JetBrains Mono',monospace;
+    font-size:12px; color:var(--gold); font-weight:700;
+  }
+  .fc-name{
+    font-family:'Big Shoulders Display',sans-serif;
+    font-weight:700;
+    font-size:24px;
+    text-transform:uppercase;
+    letter-spacing:.01em;
+  }
+  .fc-file{
+    font-family:'JetBrains Mono',monospace;
+    font-size:11px;
+    color:var(--text-dim);
+    margin-top:2px;
+  }
+  .score-badge{
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    width:58px; height:58px; border-radius:50%;
+    border:2px solid var(--ink);
+    font-family:'JetBrains Mono',monospace;
+    flex-shrink:0;
+  }
+  .score-badge .num{font-size:19px; font-weight:700; line-height:1;}
+  .score-badge .lbl{font-size:8px; letter-spacing:.06em; color:var(--text-dim);}
+  .skills-row{display:flex; flex-wrap:wrap; gap:14px; margin-bottom:14px;}
+  .skills-col{flex:1; min-width:180px;}
+  .skills-col h4{
+    font-family:'JetBrains Mono',monospace;
+    font-size:10.5px; text-transform:uppercase; letter-spacing:.1em;
+    margin:0 0 7px; color:var(--text-dim);
+  }
+  .tag-set{display:flex; flex-wrap:wrap; gap:6px;}
+  .tag{
+    font-size:11.5px;
+    padding:4px 9px;
+    border-radius:20px;
+    font-family:'Inter',sans-serif;
+    font-weight:500;
+  }
+  .tag.have{background:var(--approve-dim); color:var(--approve); border:1px solid #bcd8c9;}
+  .tag.miss{background:var(--reject-dim); color:var(--reject); border:1px solid #e6c3bf;}
+  .feedback{
+    font-size:13px; line-height:1.55; color:#3B372F; margin-bottom:16px;
+    border-left:2px solid var(--line); padding-left:12px;
+  }
+  .fc-bottom{
+    display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+  }
+  .reason{font-size:12px; color:var(--text-dim); max-width:70%; line-height:1.4;}
+  .stamp{
+    font-family:'Special Elite',monospace;
+    font-size:15px;
+    letter-spacing:.12em;
+    padding:7px 14px;
+    border:3px double;
+    border-radius:4px;
+    transform:rotate(-6deg);
+    text-transform:uppercase;
+    white-space:nowrap;
+    background-image:radial-gradient(circle, currentColor .5px, transparent .5px);
+    background-size:5px 5px;
+    background-blend-mode:overlay;
+    opacity:.92;
+  }
+  .stamp.shortlist{color:var(--approve); border-color:var(--approve);}
+  .stamp.reject{color:var(--reject); border-color:var(--reject);}
+  .loading-card{
+    display:flex; align-items:center; gap:14px; padding:18px 22px; color:var(--text-dim);
+    font-family:'JetBrains Mono',monospace; font-size:12.5px;
+  }
+  .spinner{
+    width:16px; height:16px; border-radius:50%;
+    border:2px solid var(--line); border-top-color:var(--ink);
+    animation:spin .7s linear infinite; flex-shrink:0;
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .error-card{
+    padding:16px 20px; color:var(--reject); font-family:'JetBrains Mono',monospace; font-size:12px;
+    border-left:3px solid var(--reject); background:var(--reject-dim); border-radius:2px;
+  }
+  .summary-strip{
+    display:flex; gap:22px; margin-bottom:18px; flex-wrap:wrap;
+    font-family:'JetBrains Mono',monospace; font-size:12px; color:#9A9488;
+  }
+  .summary-strip b{color:#F3EFE4; font-size:15px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div>
+      <div class="eyebrow">Case File · Screening Desk</div>
+      <h1>Intake &amp; Rank</h1>
+    </div>
+    <div class="hero-sub">Drop a job description and a stack of resumes. Each candidate gets read, scored, and stamped.</div>
+  </header>
+
+  <div class="layout">
+    <div class="sidebar">
+      <div class="card">
+        <label class="field-label" for="jd">Job Description</label>
+        <textarea id="jd" placeholder="Paste the role's requirements, responsibilities, and must-have skills here…"></textarea>
+      </div>
+
+      <div class="card">
+        <label class="field-label">Resumes (PDF)</label>
+        <div class="dropzone" id="dropzone" tabindex="0">
+          <div class="dz-title">Click to add resumes</div>
+          <div class="dz-sub">or drop PDF files here — any number at once</div>
+        </div>
+        <input type="file" id="fileInput" accept="application/pdf" multiple>
+        <div class="file-list" id="fileList"></div>
+      </div>
+
+      <button class="btn btn-block" id="screenBtn" disabled>Screen Candidates</button>
+      <div class="status-line" id="statusLine"></div>
+    </div>
+
+    <div class="results-area">
+      <div class="summary-strip" id="summaryStrip" style="display:none;"></div>
+      <div class="results" id="results">
+        <div class="empty-state" id="emptyState">
+          <div class="et-title">No candidates screened yet</div>
+          <div>Add a job description and at least one resume, then hit Screen Candidates.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+const state = { files: [] }; // {id, name, file, text, status, result, error}
+let uid = 0;
+
+const fileInput = document.getElementById('fileInput');
+const dropzone = document.getElementById('dropzone');
+const fileList = document.getElementById('fileList');
+const screenBtn = document.getElementById('screenBtn');
+const statusLine = document.getElementById('statusLine');
+const resultsEl = document.getElementById('results');
+const emptyState = document.getElementById('emptyState');
+const summaryStrip = document.getElementById('summaryStrip');
+const jdEl = document.getElementById('jd');
+
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' ') fileInput.click(); });
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.style.borderColor = '#B8923F'; });
+dropzone.addEventListener('dragleave', () => { dropzone.style.borderColor = ''; });
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.style.borderColor = '';
+  handleFiles(e.dataTransfer.files);
+});
+fileInput.addEventListener('change', e => { handleFiles(e.target.files); fileInput.value=''; });
+
+function handleFiles(fileListObj){
+  Array.from(fileListObj).forEach(f => {
+    if(f.type !== 'application/pdf') return;
+    const entry = { id: 'r'+(uid++), name: f.name, file: f, text: null, status: 'queued', result: null, error: null };
+    state.files.push(entry);
+  });
+  renderFileList();
+  updateButtonState();
+}
+
+function removeFile(id){
+  state.files = state.files.filter(f => f.id !== id);
+  renderFileList();
+  updateButtonState();
+}
+
+function renderFileList(){
+  fileList.innerHTML = '';
+  state.files.forEach(f => {
+    const chip = document.createElement('div');
+    chip.className = 'file-chip';
+    chip.innerHTML = `<span>${escapeHtml(f.name)}</span>`;
+    const btn = document.createElement('button');
+    btn.textContent = '✕';
+    btn.title = 'Remove';
+    btn.onclick = () => removeFile(f.id);
+    chip.appendChild(btn);
+    fileList.appendChild(chip);
+  });
+}
+
+function updateButtonState(){
+  screenBtn.disabled = state.files.length === 0 || jdEl.value.trim().length === 0;
+}
+jdEl.addEventListener('input', updateButtonState);
+
+function escapeHtml(s){
+  return s.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+async function extractPdfText(file){
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+  let text = '';
+  for(let i=1; i<=pdf.numPages; i++){
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    text += content.items.map(it => it.str).join(' ') + '\n';
+  }
+  return text.trim();
+}
+
+async function analyzeResume(jd, resumeText){
+  // Calls our own serverless proxy (/api/analyze) instead of Anthropic directly.
+  // The proxy holds the API key server-side — see api/analyze.js.
+  const response = await fetch("/api/analyze", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jd, resumeText })
+  });
+
+  const data = await response.json();
+  if(!response.ok){
+    throw new Error(data.error || `Request failed (${response.status})`);
+  }
+  return data;
+}
+
+screenBtn.addEventListener('click', runScreening);
+
+async function runScreening(){
+  const jd = jdEl.value.trim();
+  if(!jd || state.files.length === 0) return;
+  screenBtn.disabled = true;
+  screenBtn.textContent = 'Screening…';
+
+  emptyState.style.display = 'none';
+
+  // Extract text for any not yet extracted
+  for(const entry of state.files){
+    if(entry.text === null){
+      entry.status = 'extracting';
+      render();
+      try{
+        entry.text = await extractPdfText(entry.file);
+      }catch(err){
+        entry.status = 'error';
+        entry.error = 'Could not read PDF: ' + err.message;
+        render();
+        continue;
+      }
+    }
+    entry.status = 'analyzing';
+  }
+  render();
+
+  statusLine.textContent = `Analyzing ${state.files.filter(f=>f.status==='analyzing').length} resume(s)…`;
+
+  await Promise.all(state.files.map(async entry => {
+    if(entry.status !== 'analyzing') return;
+    try{
+      const result = await analyzeResume(jd, entry.text);
+      entry.result = result;
+      entry.status = 'done';
+    }catch(err){
+      entry.status = 'error';
+      entry.error = 'Analysis failed: ' + err.message;
+    }
+    render();
+  }));
+
+  screenBtn.disabled = false;
+  screenBtn.textContent = 'Screen Candidates';
+  statusLine.textContent = 'Done.';
+  render();
+}
+
+function render(){
+  updateButtonState();
+  resultsEl.innerHTML = '';
+
+  const done = state.files.filter(f => f.status === 'done').sort((a,b) => b.result.score - a.result.score);
+  const others = state.files.filter(f => f.status !== 'done');
+
+  if(done.length === 0 && others.length === 0){
+    emptyState.style.display = 'block';
+    summaryStrip.style.display = 'none';
+    resultsEl.appendChild(emptyState);
+    return;
+  }
+  emptyState.style.display = 'none';
+
+  if(done.length > 0){
+    const shortlisted = done.filter(f => f.result.decision === 'shortlist').length;
+    summaryStrip.style.display = 'flex';
+    summaryStrip.innerHTML = `
+      <div><b>${done.length}</b> screened</div>
+      <div><b>${shortlisted}</b> shortlisted</div>
+      <div><b>${done.length - shortlisted}</b> rejected</div>
+    `;
+  } else {
+    summaryStrip.style.display = 'none';
+  }
+
+  done.forEach((entry, idx) => {
+    resultsEl.appendChild(buildCard(entry, idx+1));
+  });
+
+  others.forEach(entry => {
+    resultsEl.appendChild(buildStatusCard(entry));
+  });
+}
+
+function buildStatusCard(entry){
+  const div = document.createElement('div');
+  if(entry.status === 'error'){
+    div.className = 'card error-card';
+    div.textContent = `${entry.name} — ${entry.error}`;
+    return div;
+  }
+  div.className = 'card loading-card';
+  const label = entry.status === 'extracting' ? 'Reading PDF' : entry.status === 'analyzing' ? 'Scoring against job description' : 'Queued';
+  div.innerHTML = `<div class="spinner"></div><div>${escapeHtml(entry.name)} — ${label}…</div>`;
+  return div;
+}
+
+function buildCard(entry, rank){
+  const r = entry.result;
+  const div = document.createElement('div');
+  div.className = 'card file-card';
+  const scoreColor = r.score >= 75 ? 'var(--approve)' : r.score >= 50 ? 'var(--gold)' : 'var(--reject)';
+
+  const matchedTags = (r.matched_skills||[]).map(s => `<span class="tag have">${escapeHtml(s)}</span>`).join('') || '<span style="color:var(--text-dim); font-size:11.5px;">None identified</span>';
+  const missingTags = (r.missing_skills||[]).map(s => `<span class="tag miss">${escapeHtml(s)}</span>`).join('') || '<span style="color:var(--text-dim); font-size:11.5px;">None — full coverage</span>';
+
+  div.innerHTML = `
+    <div class="fc-top">
+      <div>
+        <div class="fc-name-row">
+          <span class="fc-rank">#${rank}</span>
+          <span class="fc-name">${escapeHtml(r.candidate_name || 'Unknown Candidate')}</span>
+        </div>
+        <div class="fc-file">${escapeHtml(entry.name)}</div>
+      </div>
+      <div class="score-badge" style="border-color:${scoreColor}; color:${scoreColor};">
+        <span class="num">${r.score}</span>
+        <span class="lbl">SCORE</span>
+      </div>
+    </div>
+    <div class="skills-row">
+      <div class="skills-col">
+        <h4>Matched</h4>
+        <div class="tag-set">${matchedTags}</div>
+      </div>
+      <div class="skills-col">
+        <h4>Missing</h4>
+        <div class="tag-set">${missingTags}</div>
+      </div>
+    </div>
+    <div class="feedback">${escapeHtml(r.feedback || '')}</div>
+    <div class="fc-bottom">
+      <div class="reason">${escapeHtml(r.reason || '')}</div>
+      <div class="stamp ${r.decision === 'shortlist' ? 'shortlist' : 'reject'}">${r.decision === 'shortlist' ? 'Shortlisted' : 'Rejected'}</div>
+    </div>
+  `;
+  return div;
+}
+
+updateButtonState();
+</script>
+</body>
+</html>
