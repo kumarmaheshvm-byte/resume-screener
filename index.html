@@ -288,7 +288,7 @@
       <div class="eyebrow">Case File · Screening Desk</div>
       <h1>Intake &amp; Rank</h1>
     </div>
-    <div class="hero-sub">Drop a job description and a stack of resumes. Each candidate gets read, scored, and stamped.</div>
+    <div class="hero-sub">Drop a job description and a stack of resumes. Every resume is read, scored, and stamped — right in your browser, free.</div>
   </header>
 
   <div class="layout">
@@ -403,20 +403,127 @@ async function extractPdfText(file){
   return text.trim();
 }
 
-async function analyzeResume(jd, resumeText){
-  // Calls our own serverless proxy (/api/analyze) instead of Anthropic directly.
-  // The proxy holds the API key server-side — see api/analyze.js.
-  const response = await fetch("/api/analyze", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ jd, resumeText })
+// ---- Free, in-browser matching engine (no API, no server, no cost) ----
+
+const SKILL_DICTIONARY = [
+  "python","javascript","typescript","java","c++","c#","go","rust","ruby","php","swift","kotlin","scala","sql","r",
+  "html","css","react","angular","vue","node.js","express","django","flask","spring","rails",".net","graphql","rest api",
+  "aws","azure","gcp","google cloud","docker","kubernetes","terraform","ci/cd","jenkins","git","github","gitlab",
+  "linux","unix","bash","devops","microservices","machine learning","deep learning","nlp","computer vision",
+  "data analysis","data science","data engineering","etl","pandas","numpy","tensorflow","pytorch","scikit-learn",
+  "tableau","power bi","excel","powerpoint","word","sap","salesforce","hubspot","jira","confluence","figma",
+  "photoshop","illustrator","sketch","ui/ux","product management","project management","agile","scrum","kanban",
+  "seo","sem","google analytics","content marketing","email marketing","social media marketing","copywriting",
+  "financial modeling","accounting","bookkeeping","forecasting","budgeting","gaap","quickbooks",
+  "customer service","sales","negotiation","account management","business development","crm",
+  "leadership","communication","teamwork","problem solving","critical thinking","time management",
+  "public speaking","mentoring","cross-functional collaboration",
+  "bachelor's degree","master's degree","mba","phd","certification","pmp","cpa","cfa",
+  "android","ios","react native","flutter","mobile development","api integration","microsoft office",
+  "cybersecurity","penetration testing","network security","cloud security","compliance","risk management",
+  "supply chain","logistics","operations management","six sigma","lean manufacturing","quality assurance",
+  "manual testing","automated testing","selenium","qa engineering","spanish","mandarin","french","german"
+];
+
+function escapeRegex(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+function extractYearsRequirement(text){
+  const match = text.match(/(\d{1,2})\+?\s*(?:years?|yrs?)\s*(?:of)?\s*experience/i);
+  return match ? parseInt(match[1], 10) : null;
+}
+
+function extractRequirements(jdText){
+  const lowerJD = jdText.toLowerCase();
+  const found = [];
+  SKILL_DICTIONARY.forEach(skill => {
+    const pattern = new RegExp('\\b' + escapeRegex(skill) + '\\b', 'i');
+    if(pattern.test(lowerJD)){
+      // weight: count mentions, bullet/requirement emphasis gets a small boost
+      const count = (lowerJD.match(new RegExp('\\b' + escapeRegex(skill) + '\\b', 'gi')) || []).length;
+      found.push({ label: skill, weight: Math.min(1 + (count-1)*0.15, 1.6) });
+    }
+  });
+  const years = extractYearsRequirement(jdText);
+  if(years){
+    found.unshift({ label: `${years}+ years experience`, weight: 1.4, isYears: true, years });
+  }
+  // Cap to a reasonable, readable list — keep highest-weighted terms
+  return found.sort((a,b) => b.weight - a.weight).slice(0, 16);
+}
+
+function resumeHasYears(resumeText, required){
+  const matches = [...resumeText.matchAll(/(\d{1,2})\+?\s*(?:years?|yrs?)/gi)];
+  return matches.some(m => parseInt(m[1], 10) >= required);
+}
+
+function guessCandidateName(resumeText, filename){
+  const lines = resumeText.split('\n').map(l => l.trim()).filter(Boolean).slice(0, 8);
+  for(const line of lines){
+    const words = line.split(/\s+/);
+    if(words.length >= 2 && words.length <= 4 &&
+       words.every(w => /^[A-Z][a-zA-Z.'-]*$/.test(w)) &&
+       !/resume|curriculum|vitae|cv\b/i.test(line)){
+      return line;
+    }
+  }
+  return filename.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ');
+}
+
+function computeMatch(jd, resumeText, filename){
+  const requirements = extractRequirements(jd);
+  const lowerResume = resumeText.toLowerCase();
+  const matched = [];
+  const missing = [];
+
+  requirements.forEach(req => {
+    let hit;
+    if(req.isYears){
+      hit = resumeHasYears(resumeText, req.years);
+    } else {
+      hit = new RegExp('\\b' + escapeRegex(req.label) + '\\b', 'i').test(lowerResume);
+    }
+    (hit ? matched : missing).push(req);
   });
 
-  const data = await response.json();
-  if(!response.ok){
-    throw new Error(data.error || `Request failed (${response.status})`);
+  const totalWeight = requirements.reduce((s,r) => s + r.weight, 0) || 1;
+  const matchedWeight = matched.reduce((s,r) => s + r.weight, 0);
+  const score = Math.round((matchedWeight / totalWeight) * 100);
+  const decision = score >= 60 ? 'shortlist' : 'reject';
+
+  const matchedLabels = matched.map(r => r.label);
+  const missingLabels = missing.map(r => r.label);
+
+  let feedback;
+  if(requirements.length === 0){
+    feedback = "The job description didn't contain enough recognizable skill keywords to score against — try adding more specific requirements to the JD for a sharper read.";
+  } else if(score >= 80){
+    feedback = `Strong overlap with the role — covers ${matched.length} of ${requirements.length} identified requirements, including ${matchedLabels.slice(0,3).join(', ')}. ${missing.length ? `Worth probing on ${missingLabels.slice(0,2).join(' and ')} in an interview.` : 'No obvious gaps against this JD.'}`;
+  } else if(score >= 60){
+    feedback = `Reasonable fit, covering ${matched.length} of ${requirements.length} requirements. Gaps to watch: ${missingLabels.slice(0,3).join(', ') || 'none major'}.`;
+  } else {
+    feedback = `Limited overlap with the stated requirements — only ${matched.length} of ${requirements.length} matched. Missing ${missingLabels.slice(0,4).join(', ') || 'several key areas'}, which may mean significant ramp-up time.`;
   }
-  return data;
+
+  const reason = decision === 'shortlist'
+    ? `Matched ${matched.length}/${requirements.length} weighted requirements (${score}% fit), above the 60% bar.`
+    : `Matched only ${matched.length}/${requirements.length} weighted requirements (${score}% fit), below the 60% bar.`;
+
+  return {
+    candidate_name: guessCandidateName(resumeText, filename),
+    score,
+    matched_skills: matchedLabels,
+    missing_skills: missingLabels,
+    feedback,
+    decision,
+    reason
+  };
+}
+
+async function analyzeResume(jd, resumeText, filename){
+  // Runs entirely in the browser — no network call, no cost.
+  // Small artificial delay so the UI's loading state is visible on fast machines.
+  await new Promise(r => setTimeout(r, 150));
+  return computeMatch(jd, resumeText, filename);
 }
 
 screenBtn.addEventListener('click', runScreening);
@@ -452,7 +559,7 @@ async function runScreening(){
   await Promise.all(state.files.map(async entry => {
     if(entry.status !== 'analyzing') return;
     try{
-      const result = await analyzeResume(jd, entry.text);
+      const result = await analyzeResume(jd, entry.text, entry.name);
       entry.result = result;
       entry.status = 'done';
     }catch(err){
